@@ -1,5 +1,9 @@
 # PluginBench
 
+> **Paused since 2026-12-07.** No new benchmark runs are planned.
+> Guidance and skills are now judged from real sessions in the [Workflow Analytics hub](https://github.com/filipgutica/filip-stack#workflow-analytics).
+> The code, documentation, and past results stay here as they are.
+
 **Are these skills, plugins, or instructions worth using?**
 
 PluginBench gives a coding agent the same tasks in several arms: one with no added guidance ("vanilla"), and one for each set of guidance you want to test.
