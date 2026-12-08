@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/filipgutica/pluginbench/compare/v0.11.0...v0.11.1) (2026-12-08)
+
+
+### Documentation
+
+* mark PluginBench paused ([#182](https://github.com/filipgutica/pluginbench/issues/182)) ([36fa0fd](https://github.com/filipgutica/pluginbench/commit/36fa0fd60e6cc9716b29d38e2a67186dae8eabaa))
+
 ## [0.11.0](https://github.com/filipgutica/pluginbench/compare/v0.10.0...v0.11.0) (2026-11-28)
 
 
