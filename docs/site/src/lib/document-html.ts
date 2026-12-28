@@ -86,7 +86,7 @@ export const transformDocumentHtml = ({ html, source, pageHref }: {
     if (node.tagName === 'pre') {
       const language = String(node.properties.dataLanguage ?? '');
       if (libraryCodeLanguages.includes(language)) {
-        // The client script hydrates CodeBlock in this container.
+        // The client script mounts CodeBlock in this container.
         parent.children[index] = element('div', { dataCodeLanguage: language }, renderCodeBlock({ code: textOf(node), language }));
         return SKIP;
       }

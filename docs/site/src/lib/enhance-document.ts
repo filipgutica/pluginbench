@@ -1,13 +1,22 @@
 import { CodeBlock } from '@filipgutica/react-ui';
 import { createElement } from 'react';
-import { hydrateRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { continuesCommand } from './code-blocks';
 
-// The build renders Markdown code blocks from CodeBlock. Hydrating them makes Copy and
-// Wrap lines work and adds syntax colours, and keeps the build's marks on continued lines.
-const hydrateCodeBlocks = () => {
+const markContinuations = ({ container, code }: { container: Element; code: string }) => {
+  const continued = continuesCommand(code);
+  container.querySelectorAll('.fg-code-block__line').forEach((line, index) => line.toggleAttribute('data-continuation', continued[index]));
+};
+
+// The build renders Markdown code blocks from CodeBlock. Rendering them again makes Copy and Wrap
+// lines work and adds syntax colours. This is not hydration, because the marks on continued lines
+// are not part of the component. It is synchronous, so the marks are back before the next paint.
+const mountCodeBlocks = () => {
   for (const container of document.querySelectorAll<HTMLElement>('[data-code-language]')) {
     const code = container.querySelector('code')?.textContent ?? '';
-    hydrateRoot(container, createElement(CodeBlock, { code, language: container.dataset.codeLanguage }));
+    flushSync(() => createRoot(container).render(createElement(CodeBlock, { code, language: container.dataset.codeLanguage })));
+    markContinuations({ container, code });
   }
 };
 
@@ -28,7 +37,7 @@ const trackScrollContainers = () => {
 };
 
 const enhance = () => {
-  hydrateCodeBlocks();
+  mountCodeBlocks();
   trackScrollContainers();
 };
 
