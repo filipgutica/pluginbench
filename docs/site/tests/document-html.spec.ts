@@ -16,7 +16,7 @@ test('links are rewritten only in anchors, never in code, for either quote style
     "<p><a href='config-reference.md#gates-file'>gates</a> and <a href=\"metrics.md\">metrics</a> and <a href=\"../README.md#install\">install</a></p>",
     '<table><thead><tr><th>Gate</th></tr></thead><tbody><tr><td><a href="metrics.md#correctness">table metric</a></td></tr></tbody></table>',
   ].join('');
-  const output = await transformDocumentHtml({ html, source: 'docs/running-evaluations.md', pageHref });
+  const output = transformDocumentHtml({ html, source: 'docs/running-evaluations.md', pageHref });
   await page.setContent(output);
 
   await expect(page.locator('p code')).toHaveText('href="config-reference.md"');
@@ -45,16 +45,17 @@ test('sh fences render as library command blocks; continuation lines are marked 
     '<span class="line"><span>pluginbench judge tally out</span></span>',
     '</code></pre>',
   ].join('');
-  const output = await transformDocumentHtml({ html, source: 'docs/running-evaluations.md', pageHref });
+  const output = transformDocumentHtml({ html, source: 'docs/running-evaluations.md', pageHref });
   await page.setContent(output);
 
   const block = page.locator('[data-code-language="sh"] > .fg-code-block');
-  await expect(block).toHaveAttribute('data-command', 'true');
+  await expect(block).toHaveAttribute('data-command');
   expect(await block.locator('code').evaluate((element) => element.textContent)).toBe('pluginbench judge prepare a=x b=y \\\n  --tasks task-a \\\n  --seed 11\npluginbench judge tally out');
   const lines = block.locator('.fg-code-block__line');
   expect(await lines.evaluateAll((elements) => elements.map((element) => element.hasAttribute('data-continuation')))).toEqual([false, true, true, false]);
-  // No Copy until scripts mount the component, and the one tabindex is the library's.
-  await expect(block.getByRole('button')).toHaveCount(0);
+  // The library hides every button until a script runs, and the one tabindex is the library's.
+  await expect(block.locator('button.fg-needs-script')).toHaveCount(2);
+  await expect(block.locator('button:not(.fg-needs-script)')).toHaveCount(0);
   expect(output.match(/tabindex/gi)).toHaveLength(1);
 });
 
@@ -74,7 +75,7 @@ test('only an unescaped backslash outside comments, or an open quote, continues 
 test('table regions are named after their section heading, or the page title before the first section', async ({ page }) => {
   const table = '<table><thead><tr><th>Key</th></tr></thead><tbody><tr><td>value</td></tr></tbody></table>';
   const html = `<h1 id="page">Page</h1>${table}<h2 id="first">First</h2><p>Text</p>${table}`;
-  await page.setContent(await transformDocumentHtml({ html, source: 'docs/metrics.md', pageHref }));
+  await page.setContent(transformDocumentHtml({ html, source: 'docs/metrics.md', pageHref }));
   await expect(page.getByRole('region')).toHaveCount(2);
   await expect(page.getByRole('region', { name: 'Page', exact: true })).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'First', exact: true })).toHaveCount(1);
@@ -83,7 +84,7 @@ test('table regions are named after their section heading, or the page title bef
 test('several tables under one heading get numbered region names', async ({ page }) => {
   const table = '<table><thead><tr><th>Key</th></tr></thead><tbody><tr><td>value</td></tr></tbody></table>';
   const html = `<h1 id="page">Page</h1><h2 id="first">First</h2>${table}<p>Text</p>${table}`;
-  await page.setContent(await transformDocumentHtml({ html, source: 'docs/metrics.md', pageHref }));
+  await page.setContent(transformDocumentHtml({ html, source: 'docs/metrics.md', pageHref }));
   await expect(page.getByRole('region', { name: 'First, table 1 of 2', exact: true })).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'First, table 2 of 2', exact: true })).toHaveCount(1);
 });

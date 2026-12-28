@@ -1,10 +1,15 @@
 import { expect, test as base } from '@playwright/test';
-import { SITE_PROJECTS } from '@filipgutica/ui/site';
+import { SITE_PROJECTS } from '@filipgutica/react-ui/site';
 import { documents } from '../src/lib/pages';
-import { expectNoOverflow, routes } from './pages';
+import { expectHydrated, expectNoOverflow, routes } from './pages';
 
 const test = base.extend<{ cleanPage: void }>({
-  cleanPage: [async ({ page }, use) => {
+  cleanPage: [async ({ context, page }, use) => {
+    // The header fetches the published project list on every load; serve the installed library's own list so the live one cannot change a test.
+    await context.route('https://filipgutica.github.io/react-ui/projects.json', (route) => route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      json: SITE_PROJECTS,
+    }));
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => {
@@ -25,7 +30,7 @@ for (const width of [320, 390, 720, 801, 1280]) {
     const contents = page.getByRole('navigation', { name: 'On this page', exact: true });
     const contentsSummary = page.locator('.fg-site-contents__menu > summary');
     for (const route of routes) {
-      await expect(page.locator('.fg-site-rail')).toHaveAttribute('data-enhanced', 'true');
+      await expectHydrated(page);
       if (width <= 800) await page.locator('.fg-site-rail__toggle').click();
       const nav = page.getByRole('navigation', { name: 'Documentation', exact: true });
       await expect(nav.getByRole('link')).toHaveText(routes.map(({ label }) => label));
@@ -65,13 +70,15 @@ for (const width of [320, 390, 720, 801, 1280]) {
         if (!await region.evaluate((element) => element.previousElementSibling?.classList.contains('table-cue'))) expect(splitNames).toEqual([]);
       }
     }
-    await expect(page.locator('.fg-site-rail')).toHaveAttribute('data-enhanced', 'true');
+    await expectHydrated(page);
     if (width <= 800) {
       await page.locator('.fg-site-rail__toggle').click();
       const drawerNavs = page.getByRole('dialog').getByRole('navigation');
       await expect(drawerNavs).toHaveCount(2);
       await expect(drawerNavs.first()).toHaveAccessibleName('On this page');
       await expect(drawerNavs.last()).toHaveAccessibleName('Documentation');
+      // The drawer's title and the page list's heading, and no third copy.
+      await expect(page.getByRole('dialog').getByText('Documentation', { exact: true }).filter({ visible: true })).toHaveCount(2);
     } else if (await contentsSummary.isVisible()) {
       await contentsSummary.click();
     }
@@ -168,8 +175,6 @@ test('Home installs from PyPI and copies the command', async ({ page }) => {
 });
 
 test('shared project menu, header links, and appearance picker work', async ({ page }) => {
-  // The header fetches the published project list after mount; serve the pinned /ui's own list so the live one cannot change this test.
-  await page.route('https://filipgutica.github.io/ui/projects.json', (route) => route.fulfill({ json: SITE_PROJECTS }));
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/pluginbench/');
   await expect(page.getByRole('navigation', { name: 'Site links' }).getByRole('link')).toHaveText(['GitHub', 'Releases']);
@@ -177,35 +182,39 @@ test('shared project menu, header links, and appearance picker work', async ({ p
   const trigger = page.getByLabel('Project: PluginBench', { exact: true });
   await trigger.click();
   const projects = page.getByRole('navigation', { name: 'Projects', exact: true });
-  await expect(projects.getByRole('link')).toHaveText(['annoterm', 'wtree', 'devps', 'PluginBench', 'Workbench', 'Filip Stack', 'UI', 'Design system']);
+  await expect(projects.getByRole('link')).toHaveText(['annoterm', 'wtree', 'devps', 'PluginBench', 'Workbench', 'Filip Stack', 'UI', 'React UI', 'Design system']);
   await expect(projects.locator('[aria-current="page"]')).toHaveText('PluginBench');
   await page.keyboard.press('Escape');
   await expect(projects).toBeHidden();
   await expect(trigger).toBeFocused();
+  const expectTheme = async (theme: 'light' | 'dark') => {
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(page.locator('html')).toHaveCSS('color-scheme', theme);
+  };
   await page.getByRole('button', { name: 'Dark theme', exact: true }).click();
-  await expect(page.locator('html')).toHaveClass('dark');
+  await expectTheme('dark');
   await page.goto('/pluginbench/config-reference/');
-  await expect(page.locator('html')).toHaveClass('dark');
+  await expectTheme('dark');
   await page.getByRole('button', { name: 'Light theme', exact: true }).click();
-  await expect(page.locator('html')).not.toHaveClass('dark');
+  await expectTheme('light');
 });
 
 test('Markdown shell commands are command plates: $ on each command, none on continuations, and Copy', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/pluginbench/running-evaluations/');
-  // Scrolling and the drawer re-render the frame island; the mounted blocks must survive both.
+  // Scrolling and the drawer re-render the frame island; the hydrated blocks must survive both.
   await page.locator('#judging').scrollIntoViewIfNeeded();
-  await expect(page.locator('.fg-site-rail')).toHaveAttribute('data-enhanced', 'true');
+  await expectHydrated(page);
   await page.locator('.fg-site-rail__toggle').click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  const block = page.locator('.fg-code-block[data-command="true"]').filter({ hasText: 'pluginbench judge prepare' });
+  const block = page.locator('.fg-code-block[data-command]').filter({ hasText: 'pluginbench judge prepare' });
   const prompts = await block.locator('.fg-code-block__line').evaluateAll((lines) => lines.map((line) => getComputedStyle(line, '::before').content.includes('$')));
   expect(prompts).toEqual([true, false, false, true, false, true]);
   await block.getByRole('button', { name: 'Copy code' }).click();
-  await expect(block.getByRole('status')).toHaveText('Code copied to clipboard.');
+  await expect(block.getByRole('status')).toHaveText('Code copied.');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe([
     'pluginbench judge prepare runs/r3=workflow-r3 runs/r2=workflow-main \\',
     '  --tasks task-a,task-b --exclude holdout-a,holdout-b \\',
@@ -248,6 +257,39 @@ test('code blocks keep their height when Copy appears, so deep links do not drif
   const before = await heights(staticPage);
   await staticContext.close();
   await page.goto('/pluginbench/running-evaluations/');
-  await expect(page.locator('[data-code-language] .fg-code-block__copy')).toHaveCount(11);
+  await expect(page.locator('[data-code-language]').getByRole('button', { name: 'Copy code' })).toHaveCount(11);
   expect(await heights(page)).toEqual(before);
+});
+
+test('the skip link scrolls back from a deep link to the start of the content', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/pluginbench/running-evaluations/#judging');
+  await expectHydrated(page);
+  await expect(page.locator('#judging')).toBeInViewport();
+  const distanceFromStart = () => page.locator('main').evaluate((main) => Math.abs(main.getBoundingClientRect().top - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)));
+  expect(await distanceFromStart()).toBeGreaterThan(900);
+  await page.getByRole('link', { name: 'Skip to content', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#main$/);
+  await expect.poll(distanceFromStart).toBeLessThan(1);
+});
+
+test('a deep link opened on a phone stops with its heading at the top of the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto('/pluginbench/reproduce/#one-public-task-vanilla-only');
+  await expectHydrated(page);
+  // The scroll glides, so check the place where it settles.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    let last = -1;
+    let still = 0;
+    const check = () => {
+      still = scrollY === last ? still + 1 : 0;
+      last = scrollY;
+      if (scrollY > 0 && still > 20) resolve();
+      else requestAnimationFrame(check);
+    };
+    check();
+  }));
+  const offset = await page.locator('#one-public-task-vanilla-only').evaluate((heading) => heading.getBoundingClientRect().top - parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
+  expect(Math.abs(offset)).toBeLessThan(2);
 });

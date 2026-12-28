@@ -1,5 +1,7 @@
-import { createApp, h } from 'vue';
-import { UiCodeBlock } from '@filipgutica/ui';
+import { CodeBlock } from '@filipgutica/react-ui';
+import { createElement } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import { continuesCommand } from './code-blocks';
 
 const markContinuations = ({ container, code }: { container: Element; code: string }) => {
@@ -7,12 +9,13 @@ const markContinuations = ({ container, code }: { container: Element; code: stri
   container.querySelectorAll('.fg-code-block__line').forEach((line, index) => line.toggleAttribute('data-continuation', continued[index]));
 };
 
-// Markdown code blocks are built from UiCodeBlock without Copy, so there is no dead
-// button without scripts. Mounting the component here adds Copy and client highlighting.
+// The build renders Markdown code blocks from CodeBlock. Rendering them again makes Copy and Wrap
+// lines work and adds syntax colours. This is not hydration, because the marks on continued lines
+// are not part of the component. It is synchronous, so the marks are back before the next paint.
 const mountCodeBlocks = () => {
   for (const container of document.querySelectorAll<HTMLElement>('[data-code-language]')) {
     const code = container.querySelector('code')?.textContent ?? '';
-    createApp({ render: () => h(UiCodeBlock, { code, language: container.dataset.codeLanguage }) }).mount(container);
+    flushSync(() => createRoot(container).render(createElement(CodeBlock, { code, language: container.dataset.codeLanguage })));
     markContinuations({ container, code });
   }
 };
@@ -38,7 +41,7 @@ const enhance = () => {
   trackScrollContainers();
 };
 
-// The frame island resets its slot's HTML when it hydrates, so enhance the content after that.
+// The frame island reads its slot's HTML when it hydrates, so enhance the content after that.
 const frame = document.querySelector('main')?.closest('astro-island[ssr]');
 if (frame) frame.addEventListener('astro:hydrate', enhance, { once: true });
 else enhance();

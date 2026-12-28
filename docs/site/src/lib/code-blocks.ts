@@ -1,4 +1,4 @@
-/** Fence languages that render through the library's UiCodeBlock; other fences stay plain. */
+/** Fence languages that render through the library's CodeBlock; other fences stay plain. */
 export const libraryCodeLanguages = ['sh', 'yaml', 'json'];
 
 /**
