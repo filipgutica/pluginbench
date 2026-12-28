@@ -16,7 +16,7 @@ for (const width of [320, 390, 720, 801, 1280]) {
     }
     const trigger = page.getByLabel('Project: PluginBench', { exact: true });
     await trigger.click();
-    await expect(page.getByRole('navigation', { name: 'Projects', exact: true }).getByRole('link')).toHaveCount(8);
+    await expect(page.getByRole('navigation', { name: 'Projects', exact: true }).getByRole('link')).toHaveCount(9);
     await trigger.click();
     const railMenu = page.locator('.fg-site-rail__menu');
     const contentsMenu = page.locator('.fg-site-contents__menu');
@@ -56,6 +56,7 @@ test('deep heading links, GFM tables, and OS dark mode work without JavaScript',
 
 test('Markdown shell commands render as command plates without a dead Copy button', async ({ page }) => {
   await page.goto('/pluginbench/reproduce/');
-  await expect(page.locator('.fg-code-block[data-command="true"]')).toHaveCount(4);
+  await expect(page.locator('.fg-code-block[data-command]')).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Copy code' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Wrap lines' })).toHaveCount(0);
 });

@@ -1,19 +1,13 @@
-import { createApp, h } from 'vue';
-import { UiCodeBlock } from '@filipgutica/ui';
-import { continuesCommand } from './code-blocks';
+import { CodeBlock } from '@filipgutica/react-ui';
+import { createElement } from 'react';
+import { hydrateRoot } from 'react-dom/client';
 
-const markContinuations = ({ container, code }: { container: Element; code: string }) => {
-  const continued = continuesCommand(code);
-  container.querySelectorAll('.fg-code-block__line').forEach((line, index) => line.toggleAttribute('data-continuation', continued[index]));
-};
-
-// Markdown code blocks are built from UiCodeBlock without Copy, so there is no dead
-// button without scripts. Mounting the component here adds Copy and client highlighting.
-const mountCodeBlocks = () => {
+// The build renders Markdown code blocks from CodeBlock. Hydrating them makes Copy and
+// Wrap lines work and adds syntax colours, and keeps the build's marks on continued lines.
+const hydrateCodeBlocks = () => {
   for (const container of document.querySelectorAll<HTMLElement>('[data-code-language]')) {
     const code = container.querySelector('code')?.textContent ?? '';
-    createApp({ render: () => h(UiCodeBlock, { code, language: container.dataset.codeLanguage }) }).mount(container);
-    markContinuations({ container, code });
+    hydrateRoot(container, createElement(CodeBlock, { code, language: container.dataset.codeLanguage }));
   }
 };
 
@@ -34,11 +28,11 @@ const trackScrollContainers = () => {
 };
 
 const enhance = () => {
-  mountCodeBlocks();
+  hydrateCodeBlocks();
   trackScrollContainers();
 };
 
-// The frame island resets its slot's HTML when it hydrates, so enhance the content after that.
+// The frame island reads its slot's HTML when it hydrates, so enhance the content after that.
 const frame = document.querySelector('main')?.closest('astro-island[ssr]');
 if (frame) frame.addEventListener('astro:hydrate', enhance, { once: true });
 else enhance();

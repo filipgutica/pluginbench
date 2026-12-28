@@ -12,3 +12,9 @@ export const routes = [
 export const expectNoOverflow = async (page: Page) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 };
+
+/** Astro removes `ssr` when it starts an island, and the library drops its no-JavaScript menu once React has drawn the frame. */
+export const expectHydrated = async (page: Page) => {
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await expect(page.locator('.fg-site-rail__menu')).toHaveCount(0);
+};

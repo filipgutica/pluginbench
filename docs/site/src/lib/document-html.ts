@@ -1,10 +1,10 @@
-import { UiCodeBlock } from '@filipgutica/ui';
+import { CodeBlock } from '@filipgutica/react-ui';
 import type { Element, ElementContent, Properties } from 'hast';
 import { fromHtml } from 'hast-util-from-html';
 import { toHtml } from 'hast-util-to-html';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { SKIP, visit } from 'unist-util-visit';
-import { createSSRApp, h } from 'vue';
-import { renderToString } from 'vue/server-renderer';
 import { continuesCommand, libraryCodeLanguages } from './code-blocks';
 import { documents } from './pages';
 
@@ -37,12 +37,12 @@ const columnCount = (table: Element) => {
 const hasClass = (node: Element, name: string) => Array.isArray(node.properties.className) && node.properties.className.includes(name);
 
 /**
- * Renders a fence with the library's UiCodeBlock, without Copy until scripts mount it.
+ * Renders a fence with the library's CodeBlock, whose buttons stay hidden until a script runs.
  * An untitled `sh` block is a command plate whose lines get a `$` prompt; lines that
  * continue a command after a trailing backslash are marked so they get none.
  */
-const renderCodeBlock = async ({ code, language }: { code: string; language: string }) => {
-  const html = await renderToString(createSSRApp({ render: () => h(UiCodeBlock, { code, language, copyable: false }) }));
+const renderCodeBlock = ({ code, language }: { code: string; language: string }) => {
+  const html = renderToString(createElement(CodeBlock, { code, language }));
   const block = fromHtml(html, { fragment: true });
   const continued = continuesCommand(code);
   let line = 0;
@@ -59,20 +59,19 @@ const renderCodeBlock = async ({ code, language }: { code: string; language: str
  * tree, so text in inline code and code samples is never rewritten.
  * - Repository-relative links to published documents point at their site pages;
  *   other relative links point at the file on GitHub.
- * - `sh`, `yaml`, and `json` samples render as the library's UiCodeBlock; other
+ * - `sh`, `yaml`, and `json` samples render as the library's CodeBlock; other
  *   samples lose Shiki's inline theme, so the library's code block styles them.
  * - Tables scroll inside a keyboard-focusable region named after their section;
  *   wide ones get a scroll cue.
  * - Each h2 starts a section, which opts it into the library's ruled ## heading.
  */
-export const transformDocumentHtml = async ({ html, source, pageHref }: {
+export const transformDocumentHtml = ({ html, source, pageHref }: {
   html: string;
   /** Repository path of the Markdown file, which relative links resolve against. */
   source: string;
   pageHref: (slug: string) => string;
-}): Promise<string> => {
+}): string => {
   const tree = fromHtml(html, { fragment: true });
-  const codeBlocks: { container: Element; code: string; language: string }[] = [];
 
   visit(tree, 'element', (node, index, parent) => {
     if (node.tagName === 'a' && typeof node.properties.href === 'string') {
@@ -87,10 +86,8 @@ export const transformDocumentHtml = async ({ html, source, pageHref }: {
     if (node.tagName === 'pre') {
       const language = String(node.properties.dataLanguage ?? '');
       if (libraryCodeLanguages.includes(language)) {
-        // The client script mounts UiCodeBlock into this container to add Copy.
-        const container = element('div', { dataCodeLanguage: language }, []);
-        codeBlocks.push({ container, code: textOf(node), language });
-        parent.children[index] = container;
+        // The client script hydrates CodeBlock in this container.
+        parent.children[index] = element('div', { dataCodeLanguage: language }, renderCodeBlock({ code: textOf(node), language }));
         return SKIP;
       }
       const code = element('code', {}, [{ type: 'text', value: textOf(node) }]);
@@ -109,10 +106,6 @@ export const transformDocumentHtml = async ({ html, source, pageHref }: {
       return index + replacement.length;
     }
   });
-
-  for (const { container, code, language } of codeBlocks) {
-    container.children = await renderCodeBlock({ code, language });
-  }
 
   const sections: Element[] = [];
   // Table regions take the name of their section's h2, or of the h1 before the first h2.
