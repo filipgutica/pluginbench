@@ -63,10 +63,8 @@
   .table-cue { display: none; }
 }
 
-/* The drawer's title already says it. */
-dialog .fg-site-rail__group-label { display: none; }
-/* On phones the library moves "On this page" into the drawer when it hydrates. Leaving out the static copy
- * from the start keeps the page from moving up under a deep link that is still scrolling. */
-@media (scripting: enabled) and (max-width: 800px) {
-  .fg-site-contents { display: none; }
+/* Hydration swaps the phone menu's arrow for an icon that is 8px wider, so a long page name could wrap only then
+ * and push a deep link down. The same room here makes both wrap alike. This belongs upstream. */
+@media (scripting: enabled) {
+  .fg-site-rail__menu > .fg-site-rail__summary { padding-inline-end: calc(var(--space-3) + 8px); }
 }
