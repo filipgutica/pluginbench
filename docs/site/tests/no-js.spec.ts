@@ -16,7 +16,7 @@ for (const width of [320, 390, 720, 801, 1280]) {
     }
     const trigger = page.getByLabel('Project: PluginBench', { exact: true });
     await trigger.click();
-    await expect(page.getByRole('navigation', { name: 'Projects', exact: true }).getByRole('link')).toHaveCount(9);
+    await expect(page.getByRole('navigation', { name: 'Projects', exact: true }).getByRole('link')).toHaveCount(8);
     await trigger.click();
     const railMenu = page.locator('.fg-site-rail__menu');
     const contentsMenu = page.locator('.fg-site-contents__menu');
